@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chatbot de Soporte Técnico</title>
+    <link rel="stylesheet" href="style.css" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+  </head>
+  <body>
+    <div class="chat-container">
+      <div class="chat-header">
+        <div class="header-content">
+          <div class="bot-avatar">
+            <i class="fas fa-robot"></i>
+          </div>
+          <div class="header-text">
+            <h2>Asistente de Documentos Técnicos</h2>
+            <p class="status">En línea • Listo para ayudar</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="chat-box" id="chat-box">
+        <div class="message bot">
+          <div class="message-avatar">
+            <i class="fas fa-robot"></i>
+          </div>
+          <div class="message-content">
+            <p>
+              ¡Hola! Soy tu asistente de documentos técnicos. ¿En qué puedo
+              ayudarte hoy?
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="chat-input-container">
+        <form class="chat-input" id="chat-form">
+          <div class="input-wrapper">
+            <input
+              type="text"
+              id="user-input"
+              placeholder="Escribe tu pregunta aquí..."
+              autocomplete="off"
+            />
+          </div>
+          <button type="submit" class="send-btn" aria-label="Enviar mensaje">
+            <i class="fas fa-paper-plane"></i>
+          </button>
+        </form>
+        <p class="input-hint">
+          <i class="fas fa-lightbulb"></i> Pregunta sobre cualquier documento
+          técnico
+        </p>
+      </div>
+    </div>
+
+    <script>
+      const chatForm = document.getElementById("chat-form");
+      const userInput = document.getElementById("user-input");
+      const chatBox = document.getElementById("chat-box");
+      const apiUrl = "http://127.0.0.1:8000/search";
+
+      chatForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const userMessage = userInput.value.trim();
+        if (!userMessage) return;
+
+        addMessage(userMessage, "user");
+        userInput.value = "";
+
+        addMessage("...", "bot", true);
+
+        try {
+          const response = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query: userMessage, top_k: 2 }),
+          });
+
+          if (!response.ok) {
+            throw new Error(`Error del servidor: ${response.statusText}`);
+          }
+
+          const results = await response.json();
+
+          chatBox.removeChild(chatBox.lastChild);
+
+          const validResults = results.filter(
+            (result) => result.similaridad > 0
+          );
+
+          if (validResults.length > 0) {
+            let botResponse =
+              "He encontrado esto que podría ser relevante:<br><br>";
+            validResults.forEach((result, index) => {
+              botResponse += `<div class="result-item">
+          <div class="result-header">
+            <span class="result-number">Resultado ${index + 1}</span>
+            <span class="similarity">Similaridad: ${result.similaridad.toFixed(
+              2
+            )}</span>
+          </div>
+          <p class="result-content">${result.contenido.substring(0, 300)}...</p>
+        </div>`;
+            });
+            addMessage(botResponse, "bot");
+          } else {
+            addMessage(
+              "Lo siento, no encontré información relevante para tu consulta. Intenta reformular tu pregunta o consultar otro tema.",
+              "bot"
+            );
+          }
+        } catch (error) {
+          console.error("Error al llamar a la API:", error);
+          chatBox.removeChild(chatBox.lastChild);
+          addMessage(
+            "Hubo un error al conectar con el asistente. Por favor, intenta de nuevo.",
+            "bot"
+          );
+        }
+      });
+
+      function addMessage(text, sender, isLoading = false) {
+        const messageElement = document.createElement("div");
+        messageElement.classList.add("message", sender);
+
+        const now = new Date();
+        const timeString =
+          now.getHours() +
+          ":" +
+          (now.getMinutes() < 10 ? "0" : "") +
+          now.getMinutes();
+
+        if (isLoading) {
+          messageElement.innerHTML = `
+            <div class="message-avatar">
+              <i class="fas fa-robot"></i>
+            </div>
+            <div class="message-content">
+              <div class="loading">
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+              </div>
+              <span class="message-time">${timeString}</span>
+            </div>
+          `;
+        } else if (sender === "user") {
+          messageElement.innerHTML = `
+            <div class="message-content">
+              <p>${text}</p>
+              <span class="message-time">${timeString}</span>
+            </div>
+            <div class="message-avatar user-avatar">
+              <i class="fas fa-user"></i>
+            </div>
+          `;
+        } else {
+          messageElement.innerHTML = `
+            <div class="message-avatar">
+              <i class="fas fa-robot"></i>
+            </div>
+            <div class="message-content">
+              <p>${text}</p>
+              <span class="message-time">${timeString}</span>
+            </div>
+          `;
+        }
+
+        chatBox.appendChild(messageElement);
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+pydantic
+PyMuPDF
+sentence-transformers
+psycopg2-binary
